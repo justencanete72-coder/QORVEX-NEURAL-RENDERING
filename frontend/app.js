@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const MAX_BYTES = 100 * 1024 * 1024;
   let selectedFile = null, activeJob = null, pollTimer = null, previewUrl = null;
-  let apiBase = (localStorage.getItem("qorvex_api_url") || "http://localhost:8000").replace(/\/+$/, "");
+  let apiBase = (localStorage.getItem("qorvex_api_url") || "https://qorvex-api-airb.onrender.com").replace(/\/+$/, "");
   $("apiUrl").value = apiBase;
 
   function setApiState(text, ok) {
