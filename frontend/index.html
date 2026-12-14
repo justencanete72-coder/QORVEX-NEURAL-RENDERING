@@ -1,1 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b09"><title>QORVEX Neural Rendering</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+<header class="topbar">
+  <a class="brand" href="#"><span class="mark">QX</span><span><b>QORVEX</b><small>NEURAL RENDERING ENGINE</small></span></a>
+  <span class="status"><i></i><span id="apiState">API NOT CHECKED</span></span>
+</header>
+<section class="intro">
+  <p class="eyebrow">GRAPHICS & VIDEO LAB / RELEASE 0.1</p>
+  <h1>Enhance your<br><em>visual workflow.</em></h1>
+  <p class="lead">A real video-processing workspace powered by FFmpeg. Neural model features will be enabled only when their model services are installed.</p>
+</section>
 
+<section class="grid">
+  <main class="panel">
+    <div class="panel-title"><div><b>VIDEO ENHANCEMENT</b><small>Upload a clip and create a processed export</small></div><span class="tag">FFMPEG ENGINE</span></div>
+    <div class="drop" id="dropZone">
+      <div class="upload-icon">↑</div><b>Choose a video file</b>
+      <p>MP4, MOV, MKV or WebM · Maximum 100 MB per upload</p>
+      <label class="button secondary" for="fileInput">SELECT VIDEO</label>
+      <input id="fileInput" type="file" accept="video/*">
+      <div class="filename" id="fileName">No file selected</div>
+    </div>
+    <div class="video-preview" id="previewWrap" hidden>
+      <video id="preview" controls playsinline></video>
+      <div class="preview-meta"><span id="sourceMeta">SOURCE VIDEO</span><button class="text-button" id="clearFile">REMOVE</button></div>
+    </div>
+    <div class="form-grid">
+      <label>Output resolution
+        <select id="resolution"><option value="source">Keep source resolution</option><option value="480">480p</option><option value="720">720p HD</option><option value="1080" selected>1080p Full HD</option><option value="1440">1440p QHD</option><option value="2160">2160p 4K</option></select>
+      </label>
+      <label>Output frame rate
+        <select id="fps"><option value="source">Keep source FPS</option><option value="30">30 FPS</option><option value="60">60 FPS (FFmpeg conversion)</option></select>
+      </label>
+      <label>Brightness <output id="brightnessOut">0</output>
+        <input id="brightness" type="range" min="-30" max="30" value="0">
+      </label>
+      <label>Contrast <output id="contrastOut">100%</output>
+        <input id="contrast" type="range" min="50" max="150" value="100">
+      </label>
+      <label>Saturation <output id="saturationOut">100%</output>
+        <input id="saturation" type="range" min="0" max="180" value="100">
+      </label>
+      <label>Sharpening <output id="sharpOut">0</output>
+        <input id="sharp" type="range" min="0" max="10" value="0">
+      </label>
+    </div>
+    <div class="notice"><b>Processing disclosure</b><br>Release 0.1 uses FFmpeg scaling, color filters and sharpening. 60 FPS conversion uses FFmpeg frame-rate conversion, not AI-generated intermediate frames. This is not NVIDIA DLSS or AI super-resolution.</div>
+    <button class="button primary full" id="processBtn" disabled>PROCESS VIDEO</button>
+    <div class="job" id="jobPanel" hidden>
+      <div class="job-head"><b id="jobTitle">Processing</b><span id="jobPercent">Queued</span></div>
+      <div class="progress"><span id="progressBar"></span></div>
+      <p id="jobMessage">Waiting for backend…</p>
+      <a class="button primary full" id="downloadBtn" hidden>DOWNLOAD PROCESSED VIDEO</a>
+    </div>
+  </main>
+
+  <aside class="side">
+    <section class="panel">
+      <div class="panel-title"><div><b>ENGINE STATUS</b><small>Live backend capabilities</small></div></div>
+      <div class="status-list">
+        <div><span>API server</span><b id="apiHealth">Checking…</b></div>
+        <div><span>FFmpeg</span><b id="ffmpegHealth">Checking…</b></div>
+        <div><span>AI upscaling</span><b class="muted">Not installed</b></div>
+        <div><span>AI interpolation</span><b class="muted">Not installed</b></div>
+      </div>
+      <button class="button secondary full" id="refreshHealth">CHECK CONNECTION</button>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><div><b>API CONNECTION</b><small>Set your deployed backend URL</small></div></div>
+      <label class="api-label">Backend URL<input id="apiUrl" type="url" placeholder="https://your-api.onrender.com"></label>
+      <button class="button secondary full" id="saveApi">SAVE API URL</button>
+      <p class="hint">For local development, use http://localhost:8000. For deployment, paste your backend's HTTPS URL.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><div><b>GRAPHICS LAB</b><small>Browser-based rendering demo</small></div><span class="tag">LOCAL</span></div>
+      <canvas id="graphicsCanvas" width="640" height="360"></canvas>
+      <div class="graphics-controls">
+        <label>Preview render scale <output id="scaleOut">75%</output><input id="renderScale" type="range" min="25" max="100" value="75"></label>
+        <label>Motion <input id="motionToggle" type="checkbox" checked></label>
+      </div>
+      <p class="hint">This is a local canvas graphics demo. It does not inject into or modify other games.</p>
+    </section>
+  </aside>
+</section>
+<footer>QORVEX NEURAL RENDERING ENGINE · RELEASE 0.1 · INDEPENDENT PROJECT</footer>
+</div>
+<script src="/app.js"></script>
+</body></html>
