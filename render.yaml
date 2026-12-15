@@ -2,13 +2,19 @@ services:
   - type: web
     name: qorvex-api
     runtime: docker
-    rootDir: backend
     plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: CORS_ORIGINS
         value: "*"
       - key: MAX_UPLOAD_MB
         value: "100"
+      - key: MAX_CONCURRENT_JOBS
+        value: "1"
       - key: PROCESS_TIMEOUT_SECONDS
         value: "1800"
+      - key: FFMPEG_BINARY
+        value: "ffmpeg"
