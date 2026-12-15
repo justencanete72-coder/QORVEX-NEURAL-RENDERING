@@ -1,0 +1,1 @@
+"""QORVEX Neural Rendering Engine — backend package."""
