@@ -19,7 +19,6 @@
     detectFpsBusy: false,
   };
 
-  // ---------- Helpers ----------
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -87,6 +86,14 @@
               failed: "Failed", cancelled: "Cancelled" })[status] || status;
   }
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
   // ---------- Tabs ----------
   function setupTabs() {
     $$(".nav-tab").forEach(tab => {
@@ -117,12 +124,24 @@
   }
 
   function applyHealth(data) {
-    const status = data.status === "healthy" ? "healthy" : "degraded";
-    setStatus(status, status === "healthy" ? "Online" : "Degraded");
+    const pill = $("statusPill");
+    const healthy = data.status === "healthy";
+    const reasons = [];
+    if (!data.ffmpeg_available) reasons.push("FFmpeg missing");
+    if (!data.ffprobe_available) reasons.push("FFprobe missing");
+    const reasonText = reasons.length ? reasons.join(", ") : "";
+
+    if (healthy) {
+      setStatus("healthy", "Online");
+      pill.title = "Backend healthy";
+    } else {
+      setStatus("degraded", "Degraded");
+      pill.title = reasonText || "Backend degraded";
+    }
+
     state.encoders = data.encoders || state.encoders;
     state.maxUploadMb = data.max_upload_mb || 100;
 
-    // Update codec dropdown
     const codecSel = $("codec");
     const h265Opt = codecSel.querySelector('option[value="h265"]');
     if (h265Opt) {
@@ -134,18 +153,19 @@
         h265Opt.textContent = "H.265 (unavailable)";
       }
     }
-    const h264Opt = codecSel.querySelector('option[value="264"]') || codecSel.querySelector('option[value="h264"]');
+    const h264Opt = codecSel.querySelector('option[value="h264"]');
     if (h264Opt && state.encoders.h264 && !state.encoders.h264.available) {
       h264Opt.disabled = true;
       h264Opt.textContent = "H.264 (unavailable)";
     }
 
-    // Settings panel info
-    $("sysStatus").textContent = data.status || "—";
+    $("sysStatus").textContent = healthy ? "Healthy" : ("Degraded" + (reasonText ? " — " + reasonText : ""));
     $("sysFfmpeg").textContent = data.ffmpeg_available ? "Ready" : "Missing";
+    if ($("sysFfprobe")) $("sysFfprobe").textContent = data.ffprobe_available ? "Ready" : "Missing";
     $("sysH264").textContent = (state.encoders.h264 && state.encoders.h264.available) ? "Available" : "Unavailable";
     $("sysH265").textContent = (state.encoders.h265 && state.encoders.h265.available) ? "Available" : "Unavailable";
     $("sysMaxUpload").textContent = state.maxUploadMb + " MB";
+    if ($("sysQueue")) $("sysQueue").textContent = data.queue ? String(data.queue.max_concurrent) : "—";
     $("aboutBackend").textContent = state.apiUrl;
   }
 
@@ -155,9 +175,7 @@
     $("statusText").textContent = text;
   }
 
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-  // ---------- File & Preview ----------
+  // ---------- Preview ----------
   function setupPreview() {
     const input = $("fileInput");
     const uploadBtn = $("uploadBtn");
@@ -183,8 +201,16 @@
       else video.pause();
     });
 
-    video.addEventListener("play", () => { playBtn.textContent = "⏸"; });
-    video.addEventListener("pause", () => { playBtn.textContent = "▶"; });
+    video.addEventListener("play", () => {
+      $("iconPlay").hidden = true;
+      $("iconPause").hidden = false;
+      playBtn.setAttribute("aria-label", "Pause");
+    });
+    video.addEventListener("pause", () => {
+      $("iconPlay").hidden = false;
+      $("iconPause").hidden = true;
+      playBtn.setAttribute("aria-label", "Play");
+    });
 
     video.addEventListener("timeupdate", () => {
       if (!video.duration || !isFinite(video.duration)) return;
@@ -198,15 +224,22 @@
       video.currentTime = (parseFloat(seekBar.value) / 1000) * video.duration;
     });
 
+    function updateMuteIcon() {
+      const muted = video.muted || video.volume === 0;
+      $("iconVol").hidden = muted;
+      $("iconMute").hidden = !muted;
+      muteBtn.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    }
+
     muteBtn.addEventListener("click", () => {
       video.muted = !video.muted;
-      muteBtn.textContent = video.muted ? "🔇" : "🔊";
+      updateMuteIcon();
     });
 
     volumeSlider.addEventListener("input", () => {
       video.volume = parseFloat(volumeSlider.value) / 100;
       if (video.volume > 0) video.muted = false;
-      muteBtn.textContent = video.muted ? "🔇" : "🔊";
+      updateMuteIcon();
     });
 
     fullscreenBtn.addEventListener("click", () => {
@@ -215,10 +248,11 @@
       else if (wrapper.requestFullscreen) wrapper.requestFullscreen().catch(() => {});
       else if (wrapper.webkitRequestFullscreen) wrapper.webkitRequestFullscreen();
     });
+
+    updateMuteIcon();
   }
 
   function loadVideo(file) {
-    // Validate extension
     const okExt = [".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"];
     const name = (file.name || "").toLowerCase();
     const hasValidExt = okExt.some(ext => name.endsWith(ext));
@@ -263,24 +297,20 @@
       fps: null,
     });
 
-    // Attempt FPS detection asynchronously
     if (!state.detectFpsBusy && video.videoWidth > 0) {
       state.detectFpsBusy = true;
       detectFPS(video).then(fps => {
         state.detectFpsBusy = false;
-        if (fps) {
-          const cur = $("sourceInfo");
-          if (cur && state.currentFile) {
-            renderSourceInfo({
-              name: file.name,
-              size: file.size,
-              type: file.type || "unknown",
-              width: video.videoWidth || null,
-              height: video.videoHeight || null,
-              duration: video.duration && isFinite(video.duration) ? video.duration : null,
-              fps: fps,
-            });
-          }
+        if (fps && state.currentFile) {
+          renderSourceInfo({
+            name: file.name,
+            size: file.size,
+            type: file.type || "unknown",
+            width: video.videoWidth || null,
+            height: video.videoHeight || null,
+            duration: video.duration && isFinite(video.duration) ? video.duration : null,
+            fps: fps,
+          });
         }
       }).catch(() => { state.detectFpsBusy = false; });
     }
@@ -370,16 +400,11 @@
     $("sourceInfo").hidden = true;
     $("timeDisplay").textContent = "0:00 / 0:00";
     $("seekBar").value = "0";
-    $("playBtn").textContent = "▶";
+    $("iconPlay").hidden = false;
+    $("iconPause").hidden = true;
   }
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
-  }
-
-  // ---------- Adjustment sliders ----------
+  // ---------- Adjustments ----------
   function setupAdjustments() {
     const map = [
       ["brightness", "brightnessVal"],
@@ -712,7 +737,6 @@
         }
       }
 
-      // Center accent
       const centerPulse = (Math.sin(t * 0.002) + 1) * 0.5;
       ctx.strokeStyle = `rgba(16, 185, 129, ${0.15 + centerPulse * 0.35})`;
       ctx.lineWidth = 1;
